@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberPulse</title>
+<style>
+:root{--bg:#0b0f14;--panel:#121923;--line:#1f2a38;--text:#d7e0ea;--mute:#7d8da1;--accent:#22d3a6;--high:#ff5370;--medium:#ffb454;--info:#5aa9ff;--crit:#ff2d55}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(11,15,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.wrap{max-width:900px;margin:0 auto;padding:14px 16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:19px;margin:0;letter-spacing:.5px}h1 span{color:var(--accent)}
+#stats,#ai{color:var(--mute);font-size:13px}
+button,select,input{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#04130e;border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.6;cursor:wait}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#q{flex:1;min-width:180px}
+.chip.active{border-color:var(--accent);color:var(--accent)}
+main{max-width:900px;margin:0 auto;padding:16px}
+#ask{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:12px;margin-bottom:14px}
+.askrow{display:flex;gap:8px;flex-wrap:wrap}.askrow input{flex:1;min-width:200px;background:var(--bg)}
+#anstext{white-space:pre-wrap;margin-top:12px}
+#srcs{margin:8px 0 0;padding-left:22px;font-size:13px;color:var(--mute)}
+#srcs a{color:var(--mute)}#srcs a:hover{color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--info);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.card.high{border-left-color:var(--high)}.card.medium{border-left-color:var(--medium)}
+.card:not(.unread){opacity:.6}
+.meta{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mute);flex-wrap:wrap}
+.meta b{color:var(--text);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--info)}
+.high .dot{background:var(--high)}.medium .dot{background:var(--medium)}
+.title{display:block;margin:4px 0;color:var(--text);font-weight:600;font-size:16px;text-decoration:none}
+.title:hover{color:var(--accent)}
+.sum{margin:4px 0 6px;color:var(--mute);font-size:14px}
+.why{margin:0 0 8px;font-size:13.5px}.why b{color:var(--accent)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tag{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--mute)}
+.actions{display:flex;gap:8px}
+.actions button{padding:3px 10px;font-size:12.5px}
+#more{display:block;margin:16px auto}
+#empty{text-align:center;color:var(--mute);padding:40px 0}
+.card.critical{border-left-color:var(--crit);box-shadow:0 0 0 1px rgba(255,45,85,.25)}
+.critical .dot{background:var(--crit)}
+.badge{background:var(--crit);color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;letter-spacing:.4px}
+#alerts{background:rgba(255,45,85,.08);border:1px solid var(--crit);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.arow{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px}
+.arow .alink{color:var(--text);text-decoration:none;flex:1}.arow .alink:hover{color:var(--accent)}
+.arow small{color:var(--mute);white-space:nowrap}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--accent);color:#04130e;padding:8px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div><h1>Cyber<span>Pulse</span></h1><div id="stats">loading…</div><div id="ai"></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="notifbtn">Browser alerts: off</button>
+      <button id="testbtn">Test alert</button>
+      <button id="askbtn">Ask AI</button>
+      <button id="readall">Mark all read</button>
+      <button id="refresh" class="primary">Refresh now</button>
+    </div>
+  </div>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search (ransomware, CVE-2026, azure…)">
+    <select id="source"><option value="">All sources</option></select>
+  </div>
+  <div class="bar">
+    <button class="chip active" data-view="all">All</button>
+    <button class="chip" data-view="unread">Unread</button>
+    <button class="chip" data-view="critical">Critical</button>
+    <button class="chip" data-view="high">High severity</button>
+    <button class="chip" data-view="saved">Saved</button>
+  </div>
+</div></header>
+<main>
+  <div id="alerts" hidden>
+    <div class="arow"><b>🚨 Critical alerts</b><button id="ackall">Acknowledge all</button></div>
+    <div id="alist"></div>
+  </div>
+  <section id="ask" hidden>
+    <div class="askrow">
+      <input id="aq" placeholder="Ask your news… e.g. any new ransomware hitting Linux?">
+      <button id="go" class="primary">Ask</button>
+      <button id="dig">Daily digest</button>
+    </div>
+    <div id="ans" hidden><div id="anstext"></div><ol id="srcs"></ol></div>
+  </section>
+  <div id="list"></div>
+  <div id="empty" hidden>Nothing here. Hit “Refresh now”.</div>
+  <button id="more" hidden>Load more</button>
+</main>
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; };
+const state = { q: "", source: "", view: "all", offset: 0, limit: 40 };
+let sourcesFilled = false;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function ago(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 3600) return Math.max(1, Math.floor(s / 60)) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+function safeLink(a, url) {
+  if (/^https?:\/\//.test(url)) { a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+}
+function params() {
+  const p = new URLSearchParams({ q: state.q, source: state.source, limit: state.limit, offset: state.offset });
+  if (state.view === "unread") p.set("unread", "true");
+  if (state.view === "saved") p.set("saved", "true");
+  if (state.view === "high") p.set("severity", "high");
+  if (state.view === "critical") p.set("severity", "critical");
+  return p;
+}
+async function aiStatus() {
+  try {
+    const s = await api("/api/ai/status"); let t;
+    if (!s.enabled) t = "AI off";
+    else if (!s.online) t = "AI offline — start Ollama";
+    else if (!s.model_ready) t = `AI: run “ollama pull ${s.model}”`;
+    else t = `AI: ${s.model} (local)` + (s.pending ? ` · analyzing, ${s.pending} queued` : " · ready");
+    $("#ai").textContent = t;
+  } catch {}
+}
+async function refreshStats() {
+  const s = await api("/api/stats");
+  $("#stats").textContent = `${s.unread} unread · ${s.high_unread} high · ${s.total} total · updated ${s.last_refresh ? ago(s.last_refresh) : "never"}`;
+  if (!sourcesFilled && s.sources.length) {
+    s.sources.forEach(n => { const o = el("option", "", n); o.value = n; $("#source").appendChild(o); });
+    sourcesFilled = true;
+  }
+  aiStatus();
+}
+function card(i) {
+  const a = el("article", "card " + i.severity + (i.is_read ? "" : " unread"));
+  const meta = el("div", "meta");
+  meta.append(el("span", "dot"), el("b", "", i.source), el("span", "", ago(i.published)));
+  if (i.severity === "critical") meta.append(el("span", "badge", "CRITICAL"));
+  const t = el("a", "title", i.title); safeLink(t, i.link);
+  const markOnOpen = () => { if (!i.is_read) setRead(i, a, true); };
+  t.addEventListener("click", markOnOpen); t.addEventListener("auxclick", markOnOpen);
+  a.append(meta, t);
+  const text = i.ai_summary || i.summary;
+  if (text) a.append(el("p", "sum", text));
+  if (i.ai_why) { const w = el("p", "why"); w.append(el("b", "", "Why it matters: "), document.createTextNode(i.ai_why)); a.append(w); }
+  let tags = []; try { tags = JSON.parse(i.ai_tags || "[]"); } catch {}
+  if (tags.length) { const d = el("div", "tags"); tags.forEach(x => d.append(el("span", "tag", x))); a.append(d); }
+  const actions = el("div", "actions");
+  const rb = el("button", "", i.is_read ? "Mark unread" : "Mark read");
+  const sb = el("button", "", i.saved ? "★ Saved" : "☆ Save");
+  rb.onclick = () => setRead(i, a, !i.is_read);
+  sb.onclick = async () => {
+    i.saved = i.saved ? 0 : 1;
+    await api(`/api/items/${i.id}/save?value=${!!i.saved}`, { method: "POST" });
+    sb.textContent = i.saved ? "★ Saved" : "☆ Save";
+  };
+  a._rb = rb; actions.append(rb, sb); a.append(actions);
+  return a;
+}
+async function setRead(i, a, v) {
+  await api(`/api/items/${i.id}/read?value=${v}`, { method: "POST" });
+  i.is_read = v ? 1 : 0;
+  a.classList.toggle("unread", !v);
+  a._rb.textContent = v ? "Mark unread" : "Mark read";
+  refreshStats();
+}
+async function load(reset = true) {
+  if (reset) { state.offset = 0; $("#list").replaceChildren(); }
+  const items = await api("/api/items?" + params());
+  items.forEach(i => $("#list").appendChild(card(i)));
+  state.offset += items.length;
+  $("#more").hidden = items.length < state.limit;
+  $("#empty").hidden = state.offset > 0;
+  refreshStats();
+}
+async function runAI(path, opts, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = "Thinking…";
+  $("#ans").hidden = false; $("#srcs").replaceChildren();
+  $("#anstext").textContent = "Running on your machine, can take a bit on CPU…";
+  try {
+    const r = await fetch(path, opts); const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    $("#anstext").textContent = d.answer;
+    d.sources.forEach(s => {
+      const li = el("li"); li.value = s.n;
+      const a = el("a", "", `${s.title} (${s.source})`); safeLink(a, s.link);
+      li.appendChild(a); $("#srcs").appendChild(li);
+    });
+  } catch (e) { $("#anstext").textContent = "⚠ " + e.message; }
+  btn.disabled = false; btn.textContent = old;
+}
+
+$("#refresh").onclick = async e => {
+  const b = e.currentTarget; b.disabled = true; b.textContent = "Refreshing…";
+  try {
+    const r = await api("/api/refresh", { method: "POST" });
+    toast(r.busy ? "Already refreshing…" : `${r.new} new item${r.new === 1 ? "" : "s"}` + (r.critical ? ` · ${r.critical} critical` : ""));
+    await load(true); loadAlerts();
+  } catch { toast("Refresh failed"); }
+  b.disabled = false; b.textContent = "Refresh now";
+};
+$("#readall").onclick = async () => { await api("/api/read-all", { method: "POST" }); load(true); };
+$("#more").onclick = () => load(false);
+$("#source").onchange = e => { state.source = e.target.value; load(true); };
+let timer;
+$("#q").oninput = e => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); load(true); }, 250); };
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+  c.classList.add("active"); state.view = c.dataset.view; load(true);
+});
+$("#askbtn").onclick = () => { $("#ask").hidden = !$("#ask").hidden; if (!$("#ask").hidden) $("#aq").focus(); };
+const doAsk = () => { const q = $("#aq").value.trim(); if (q) runAI("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }) }, $("#go")); };
+$("#go").onclick = doAsk;
+$("#aq").onkeydown = e => { if (e.key === "Enter") doAsk(); };
+$("#dig").onclick = () => runAI("/api/digest", { method: "POST" }, $("#dig"));
+setInterval(() => { if (window.scrollY < 50 && state.offset <= state.limit) load(true); }, 60000);
+// ---- critical alerts ----
+const seenAlerts = new Set(); let alertsPrimed = false;
+const browserOn = () => localStorage.getItem("browserAlerts") === "1" && "Notification" in window && Notification.permission === "granted";
+function syncNotifBtn() { $("#notifbtn").textContent = "Browser alerts: " + (browserOn() ? "on" : "off"); }
+$("#notifbtn").onclick = async () => {
+  if (!("Notification" in window)) return toast("Not supported in this browser");
+  if (browserOn()) localStorage.setItem("browserAlerts", "0");
+  else if (await Notification.requestPermission() === "granted") localStorage.setItem("browserAlerts", "1");
+  else toast("Permission denied");
+  syncNotifBtn();
+};
+$("#testbtn").onclick = async () => {
+  await api("/api/alerts/test", { method: "POST" });
+  if (browserOn()) new Notification("CRITICAL: CyberPulse", { body: "Test alert: notifications are working" });
+  toast("Test alert sent");
+};
+async function loadAlerts() {
+  try {
+    const list = await api("/api/alerts");
+    const host = $("#alist"); host.replaceChildren();
+    $("#alerts").hidden = !list.length;
+    list.forEach(i => {
+      const row = el("div", "arow");
+      const a = el("a", "alink", `${i.source}: ${i.title}`); safeLink(a, i.link);
+      a.addEventListener("click", () => api(`/api/alerts/ack?id=${encodeURIComponent(i.id)}`, { method: "POST" }));
+      const ack = el("button", "", "Ack");
+      ack.onclick = async () => { await api(`/api/alerts/ack?id=${encodeURIComponent(i.id)}`, { method: "POST" }); loadAlerts(); };
+      row.append(a, el("small", "", ago(i.published)), ack); host.append(row);
+      if (!seenAlerts.has(i.id)) {
+        seenAlerts.add(i.id);
+        if (alertsPrimed && browserOn()) new Notification("CRITICAL: " + i.source, { body: i.title });
+      }
+    });
+    alertsPrimed = true;
+    document.title = list.length ? `(${list.length}) CyberPulse` : "CyberPulse";
+  } catch {}
+}
+$("#ackall").onclick = async () => { await api("/api/alerts/ack", { method: "POST" }); loadAlerts(); };
+setInterval(loadAlerts, 30000);
+syncNotifBtn(); loadAlerts();
+load(true);
+</script>
+</body>
+</html>
